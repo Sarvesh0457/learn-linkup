@@ -32,3 +32,23 @@ Question: `const a = wait(1000); const b = wait(2000); const c = wait(3000); awa
 
 Still unsure about:
 - From my first try: a Promise resolved at 0 ms, `.then` attached at 500 ms still got `'done'`. Why? (Hint: a Promise remembers its result.)
+
+---
+
+## 2026-11-23 · Lesson 0 · Task 0.2 ✅
+
+Learned:
+
+| | `Promise.all` | `Promise.allSettled` |
+|---|---|---|
+| One request fails | The whole promise rejects straight away with that error | It keeps waiting for the rest |
+| What I get back | An array of values, only if **all** succeed | An array of every outcome: `fulfilled` + `value`, or `rejected` + `reason` |
+| Goes to `catch`? | Yes, on the first failure | Never because of a failed request |
+| I pick it when | I need **all** of them to succeed before the next step | I want to know how each one ended, success or failure |
+
+Question: three requests in a row with `await`. If Request 1 fails, does Request 2 ever start?
+- My answer: no. `await` throws the error, `catch` runs immediately and the rest of the `try` block is skipped. ✅
+
+Question: in `Promise.all`, if A fails, do B, C, D and E stop?
+- My answer: no, they keep running, but we don't get their results because `Promise.all` only reports A's failure. ✅
+- Proof: I logged inside the timer, and other requests still printed "completed" after "One of the requests failed".
