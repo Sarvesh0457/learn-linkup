@@ -12,6 +12,7 @@ My notes while learning WebRTC and WebSockets, in my own words. One entry per ta
 | 0 | [0.4](#task-04--clock-with-useeffect-cleanup) | `useEffect` cleanup, StrictMode | ✅ |
 | 0 | [0.5](#task-05--the-stale-value-bug) | Stale closures, `useRef` | ✅ |
 | 0 | [0.6](#task-06--listening-and-un-listening) | Window listeners and cleanup | ✅ |
+| 0 | [Quiz](#lesson-0-quiz) | Check yourself | ✅ |
 
 ## Quick rules
 
@@ -21,9 +22,10 @@ The short version of everything below, for quick revision.
 2. A Promise **remembers** its result. An event does **not**: if nobody is listening, it's lost.
 3. Register listeners **before** the event can happen.
 4. Two functions with identical code are **different** functions. To remove a listener, keep it in a variable.
-5. Whatever you start, clean up: `clearTimeout`, `clearInterval`, `off`, and the `useEffect` cleanup.
-6. A function only sees the values from the render it was created in. For the latest value inside a long-lived callback, read a **ref**.
-7. **State** is for what the screen shows. A **ref** is for what code reads later. Don't read or write refs during render.
+5. Every Promise needs an `await` inside `try/catch`, or a `.catch()`. An unhandled rejection crashes Node.
+6. Whatever you start, clean up: `clearTimeout`, `clearInterval`, `off`, and the `useEffect` cleanup.
+7. A function only sees the values from the render it was created in. For the latest value inside a long-lived callback, read a **ref**.
+8. **State** is for what the screen shows. A **ref** is for what code reads later. Don't read or write refs during render.
 
 ---
 
@@ -279,3 +281,46 @@ Page load = 2, plus 2 for each time it was shown again: 2 + 2 + 2 = **6**. With 
 **Why it logs while hidden:** hiding removes the component from the screen, but the listener lives on `window`, which never goes away. Only the cleanup removes it.
 
 > In LinkUp, a missing `socket.off(...)` causes the same bug: every message handled twice, or handled after leaving the call.
+
+---
+
+### Lesson 0 quiz
+
+**Date:** 2026-11-26 · **Status:** ✅ (one point to revisit)
+
+| # | Question | Result |
+|---|---|---|
+| 1 | `await a(); await b();` vs `Promise.all` | 🟨 → ✅ on retry |
+| 2 | An error in an `async` function nobody awaits | 📘 new, learned below |
+| 3 | When does an effect's cleanup run? | 🟨 → still to revisit |
+| 4 | `useRef` vs `useState` | ✅ |
+| 5 | Why StrictMode runs effects twice | ✅ |
+
+**1. Sequential vs parallel.** If A and B each take 2 s:
+- `await a(); await b();` → b doesn't **start** until a finishes → **4 s**. If a rejects, b is never even called.
+- `await Promise.all([a(), b()])` → both start on the same line → **2 s** (the slower one).
+
+**2. An error nobody awaits** becomes a rejected Promise that nothing catches (an "unhandled rejection").
+- Code after the call keeps running at first, because the call doesn't block.
+- **Node:** the whole process crashes. On a server, everyone's calls drop.
+- **Browser:** `Uncaught (in promise)` in the console; the page keeps going and the user never knows something failed.
+
+**3. Cleanup runs in two cases:**
+1. When the component **unmounts**.
+2. **Before the effect runs again** because a value in its `[]` changed.
+
+Order when `count` goes from 1 → 2 with `useEffect(fn, [count])`:
+
+```
+setCount(2)
+  → the component re-renders (count = 2) and React updates the screen
+  → cleanup from the OLD run (it still sees count = 1)
+  → the effect runs again (sees count = 2)
+```
+
+The effect doesn't render anything or update the UI; **rendering** does that. The effect runs **after** the render.
+Example for later: `useEffect(() => { join(room); return () => leave(room) }, [room])`. When `room` changes, it leaves the old room before joining the new one.
+
+**4.** `useRef` for values the screen doesn't show: the latest value inside long-lived callbacks, a socket, DOM elements like `<video>`. Changing it doesn't re-render.
+
+**5.** StrictMode simulates unmount + remount on every mount (dev only), to expose missing cleanups.
