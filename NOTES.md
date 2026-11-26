@@ -11,6 +11,7 @@ My notes while learning WebRTC and WebSockets, in my own words. One entry per ta
 | 0 | [0.3](#task-03--turn-an-event-into-a-promise) | Events, listeners, timeouts | ✅ |
 | 0 | [0.4](#task-04--clock-with-useeffect-cleanup) | `useEffect` cleanup, StrictMode | ✅ |
 | 0 | [0.5](#task-05--the-stale-value-bug) | Stale closures, `useRef` | ✅ |
+| 0 | [0.6](#task-06--listening-and-un-listening) | Window listeners and cleanup | ✅ |
 
 ## Quick rules
 
@@ -231,3 +232,50 @@ const handleCount = () => {
   `const next = number + 1; setNumber(next); latest.current = next;`
 
 > `setState` schedules a new render. It never changes the variable in the code that's already running.
+
+---
+
+### Task 0.6 · Listening and un-listening
+
+**Date:** 2026-11-26 · **Status:** ✅
+
+#### What I learned
+
+The same pattern as Task 0.3, in the browser:
+
+| Task 0.3 (Node) | Task 0.6 (browser) |
+|---|---|
+| `emitter.once('answer', onEvent)` | `window.addEventListener('keydown', onKey)` |
+| `emitter.off('answer', onEvent)` | `window.removeEventListener('keydown', onKey)` |
+| The handler gets `msg` | The handler gets an event object `e`; `e.key` is the key (`"a"`, `"Enter"`, `" "` for Space) |
+
+```js
+useEffect(() => {
+  const onKey = (e) => setLastKey(e.key);
+  window.addEventListener('keydown', onKey);
+  return () => window.removeEventListener('keydown', onKey);   // same function
+}, []);
+```
+
+#### Where I got stuck
+
+**1. `onKey is not defined`:** I put `addEventListener` outside the effect. A variable made inside `{ }` only exists inside those braces, so it has to go inside the effect, below `onKey`.
+It also **must** be in the effect: code in the component body runs on every render, so each key press (which re-renders) would add another listener.
+
+**2. The paragraph didn't update:** `console.log(e.key)` only prints. The screen changes only when **state** changes, so `onKey` also has to call `setLastKey(e.key)`.
+
+**3. Why `onKey` isn't stale:** it was created once, in the first render, but it only **writes** state, it never reads it. State setters stay the same across renders, so writing always works. Stale closures only bite when you **read** a value.
+
+#### Experiment: no cleanup
+
+I removed the cleanup, toggled hide/show a few times, then pressed one key.
+
+- One key press logged **6 times**.
+- Keys were still logged even while the key logger was **hidden**.
+
+**Why 6:** StrictMode adds 2 listeners on every mount (start → practice stop → start), and without a cleanup the practice stop removes nothing.
+Page load = 2, plus 2 for each time it was shown again: 2 + 2 + 2 = **6**. With the cleanup back: exactly **1** log per key press.
+
+**Why it logs while hidden:** hiding removes the component from the screen, but the listener lives on `window`, which never goes away. Only the cleanup removes it.
+
+> In LinkUp, a missing `socket.off(...)` causes the same bug: every message handled twice, or handled after leaving the call.

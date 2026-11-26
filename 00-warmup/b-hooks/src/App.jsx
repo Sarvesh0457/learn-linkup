@@ -2,6 +2,7 @@ import './App.css'
 import Clock from './Clock.jsx'
 import { useState } from 'react'
 import StaleCounter from './StaleCounter.jsx';
+import KeyLogger from './KeyLogger.jsx';
 
 function App() {
 
@@ -10,6 +11,9 @@ function App() {
   const handleButton = () => {
     setToggle(change => !change);
   }
+
+  // separate state, so hiding the key logger doesn't hide the clock
+  const [showKeys, setShowKeys] = useState(true);
 
   return (
     <main className="page">
@@ -30,6 +34,14 @@ function App() {
         <p className="hint">The console logs the number every 2 seconds</p>
         <StaleCounter />
       </section>
+      
+      <section className="card">
+        <h2>Task 0.6 · Listening and un-listening</h2>
+        <p className="hint">A keydown listener on window, removed when hidden</p>
+        <div className="demo">{showKeys ? <KeyLogger /> : <p className="muted">Key logger hidden</p>}</div>
+        <button onClick={() => setShowKeys(show => !show)}>{showKeys ? 'Hide key logger' : 'Show key logger'}</button>
+      </section>
+
     </main>
   )
 }
