@@ -164,7 +164,7 @@ This is the same shape as `socket.on(...)` / `socket.off(...)` you'll write in l
 
 ## Done when
 
-- [ ] Tasks 0.1–0.3 run and print what's expected
-- [ ] Tasks 0.4–0.6 work, and the console shows no leaked timers/listeners
+- [x] Tasks 0.1–0.3 run and print what's expected
+- [ ] Tasks 0.4–0.6 work, and the console shows no leaked timers/listeners (0.4 ✅ 0.5 ✅ 0.6 ⬜)
 - [ ] "Check yourself" answered in NOTES.md
 - [ ] Code reviewed and committed

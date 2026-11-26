@@ -10,6 +10,7 @@ My notes while learning WebRTC and WebSockets, in my own words. One entry per ta
 | 0 | [0.2](#task-02--promise-errors) | Errors, `Promise.all` vs `allSettled` | ✅ |
 | 0 | [0.3](#task-03--turn-an-event-into-a-promise) | Events, listeners, timeouts | ✅ |
 | 0 | [0.4](#task-04--clock-with-useeffect-cleanup) | `useEffect` cleanup, StrictMode | ✅ |
+| 0 | [0.5](#task-05--the-stale-value-bug) | Stale closures, `useRef` | ✅ |
 
 ## Quick rules
 
@@ -20,6 +21,8 @@ The short version of everything below, for quick revision.
 3. Register listeners **before** the event can happen.
 4. Two functions with identical code are **different** functions. To remove a listener, keep it in a variable.
 5. Whatever you start, clean up: `clearTimeout`, `clearInterval`, `off`, and the `useEffect` cleanup.
+6. A function only sees the values from the render it was created in. For the latest value inside a long-lived callback, read a **ref**.
+7. **State** is for what the screen shows. A **ref** is for what code reads later. Don't read or write refs during render.
 
 ---
 
@@ -157,3 +160,74 @@ Nothing prints. `emit` returned `false`: nobody heard it.
 StrictMode runs the effect twice on **every** mount, not just on page load. Its practice "stop" calls the cleanup, and without a cleanup that does nothing. Intervals keep ticking even while the clock is **hidden**.
 
 > In a call app, this same bug shows a chat message twice, or keeps the camera light on after leaving the call.
+
+---
+
+### Task 0.5 · The stale value bug
+
+**Date:** 2026-11-26 · **Status:** ✅
+
+#### The bug
+
+```js
+const [number, setNumber] = useState(0);
+
+useEffect(() => {
+  const interval = setInterval(() => console.log(number), 2000);
+  return () => clearInterval(interval);
+}, []);
+```
+
+Clicking `+1` updates the screen, but the console prints **`0` forever**.
+
+**Why:**
+- Every render is a **new call** of `StaleCounter`, with its **own** `number` constant: render 1 has `0`, render 2 has `1`, and so on.
+- With `[]`, the effect runs only after render 1. The interval's function was created in render 1, so it can only ever see render 1's `number`, which is `0`.
+- Nothing "updates" the old value. Newer renders have newer values, but the old function never sees them.
+
+> **Stale closure:** a function that keeps seeing the variables from the render it was created in, even after newer values exist.
+
+#### The fix: a ref
+
+A ref is **one box shared by every render**. The interval reads `ref.current` every time it runs, so it always gets the latest value.
+
+```js
+const latest = useRef(number);
+
+useEffect(() => {
+  latest.current = number;          // copy into the ref after every change
+}, [number]);
+
+useEffect(() => {
+  const interval = setInterval(() => console.log(latest.current), 2000);
+  return () => clearInterval(interval);
+}, []);                             // the interval is still created only once
+```
+
+#### Where I got stuck
+
+**1. Lint: "Cannot access refs during render"**
+
+| Line | Problem |
+|---|---|
+| `latest.current = number` in the component body | Writing a ref **during render**. Rendering should only work out what to show; React can render and then throw that render away. |
+| `<h1>{latest.current}</h1>` | Reading a ref **in JSX**. Changing a ref doesn't re-render, so the screen should show **state** (`number`). |
+
+Fixed by moving the copy into its own `useEffect` with `[number]`, and showing `number` in the `<h1>`.
+
+**2. Updating the ref in the click handler printed one less (`number - 1`)**
+
+```js
+const handleCount = () => {
+  setNumber(n => n + 1);
+  latest.current = number;   // ❌ still the OLD number
+};
+```
+
+- `setNumber` **doesn't change `number`** right away. It asks React for a new render.
+- Inside this click handler, `number` is the value from the **current** render, the one before the click. So the ref got the old value.
+- The new value only exists in the **next** render, so the `useEffect` with `[number]` sees it.
+- To do it in the handler, work out the new value first and use it for both:
+  `const next = number + 1; setNumber(next); latest.current = next;`
+
+> `setState` schedules a new render. It never changes the variable in the code that's already running.
