@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Polling</title>
+  </head>
+  <body>
+    <h1>Server time</h1>
+    <p id="time">waiting...</p>
+
+    <script>
+      const timeEl = document.getElementById('time');
+        
+      const interval = setInterval(async() => {
+        try{
+            const res = await fetch('/time');
+            const timetext = await res.text();
+            timeEl.textContent = timetext;
+        }catch(e){
+            timeEl.textContent = "Error fetching time";
+        }
+      }, 1000)
+
+      // YOUR CODE: every 1 second...
+      //   1. fetch('/time')
+      //   2. get the text out of the response
+      //   3. put it into timeEl.textContent
+    </script>
+  </body>
+</html>
