@@ -1,9 +1,15 @@
 import {createServer} from 'node:http';
 
 const app = createServer((req,res) => {
-    res.statusCode = 200;
-    res.setHeader('content-Type', 'text/plain')
-    res.end('welcome to india');
+    if(req.url == "/time"){
+        res.statusCode = 404;
+        res.end(new Date().toLocaleTimeString());
+    }else if(req.url == "/"){
+
+    }else{
+        res.statusCode = 404;
+        res.end('Not Found');
+    }
 });
 
 app.listen(3000);
