@@ -13,6 +13,7 @@ My notes while learning WebRTC and WebSockets, in my own words. One entry per ta
 | 0 | [0.5](#task-05--the-stale-value-bug) | Stale closures, `useRef` | ✅ |
 | 0 | [0.6](#task-06--listening-and-un-listening) | Window listeners and cleanup | ✅ |
 | 0 | [Quiz](#lesson-0-quiz) | Check yourself | ✅ |
+| 1 | [1.1](#task-11--polling-with-plain-node-http) | Polling, plain Node `http` | ✅ |
 
 ## Quick rules
 
@@ -324,3 +325,67 @@ Example for later: `useEffect(() => { join(room); return () => leave(room) }, [r
 **4.** `useRef` for values the screen doesn't show: the latest value inside long-lived callbacks, a socket, DOM elements like `<video>`. Changing it doesn't re-render.
 
 **5.** StrictMode simulates unmount + remount on every mount (dev only), to expose missing cleanups.
+
+---
+
+## Lesson 1 · WebSockets from scratch
+
+### Task 1.1 · Polling with plain Node `http`
+
+**Date:** 2026-12-01 · **Status:** ✅
+
+#### What I learned: plain Node vs Express
+
+There is **one function for every request**. I check `req.url` myself; Express does this for me.
+
+| Express | Plain Node `http` |
+|---|---|
+| `app.get('/time', handler)` | `if (req.url === '/time') { ... }` inside the one function |
+| `res.send('hi')` | `res.end('hi')` |
+| `res.status(404)` | `res.statusCode = 404` |
+| `res.sendFile(path)` | `const content = await readFile('index.html')`, then `res.end(content)` |
+| Automatic 404 | My own `else` branch |
+
+```js
+const app = createServer(async (req, res) => {
+  if (req.url === '/time') {
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/plain');
+    res.end(new Date().toLocaleTimeString());
+  } else if (req.url === '/') {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(await readFile('index.html'));
+  } else {
+    res.statusCode = 404;
+    res.end('Not Found');
+  }
+});
+app.listen(3000);
+```
+
+Browser side: `setInterval` + `fetch('/time')` + `await res.text()` every second.
+
+#### Where I got stuck
+
+| Bug | What happened | Fix |
+|---|---|---|
+| `readFile(index.html)` (no quotes) | JavaScript read it as the variable `index` → `ReferenceError` → unhandled rejection → **the whole server crashed** | `'index.html'` as a string |
+| `await readFile(...)` result not used | The file was read and thrown away; `res.end()` never ran, so the browser waited forever | Store it, then `res.end(content)` |
+| `/time` sent status 404 | The page still worked, because **`fetch` doesn't throw on 404/500**; it only throws if the server can't be reached | Status 200. To detect error statuses, check `res.ok` |
+
+- Every request must end with `res.end()`, or the browser hangs.
+- `readFile('index.html')` looks in the folder where I **ran** `node`, not where the file is.
+- Use `===`, not `==`.
+
+#### Polling: what the Network tab showed
+
+10 seconds → **10 requests** to `/time`, all identical (`GET`, 200). Each **response** was different (a new time), because a clock really changes every second.
+
+#### Check: two problems with polling for a chat app
+
+If `/time` became `/messages`, and someone sends a message about once a minute:
+
+1. **Wasted requests.** Polling every second = 60 requests a minute, and only ~1 brings a new message. With 100 people that's 6,000 requests a minute (~100 every second) for ~1 useful answer.
+2. **Delay.** Polling every 10 s to waste less means a message sent right after my last poll takes ~9–10 s to reach me.
+
+> Fixing one makes the other worse: poll faster = more waste, poll slower = more delay. WebSockets fix both: one open connection, and the server **pushes** the message the moment it arrives.
