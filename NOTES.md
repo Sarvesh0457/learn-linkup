@@ -14,6 +14,8 @@ My notes while learning WebRTC and WebSockets, in my own words. One entry per ta
 | 0 | [0.6](#task-06--listening-and-un-listening) | Window listeners and cleanup | ✅ |
 | 0 | [Quiz](#lesson-0-quiz) | Check yourself | ✅ |
 | 1 | [1.1](#task-11--polling-with-plain-node-http) | Polling, plain Node `http` | ✅ |
+| 1 | [1.2](#task-12--first-websocket-echo) | WebSocket handshake and echo | ✅ |
+| 1 | [1.3](#task-13--server-push) | Server push, one timer per client | ✅ |
 
 ## Quick rules
 
@@ -389,3 +391,89 @@ If `/time` became `/messages`, and someone sends a message about once a minute:
 2. **Delay.** Polling every 10 s to waste less means a message sent right after my last poll takes ~9–10 s to reach me.
 
 > Fixing one makes the other worse: poll faster = more waste, poll slower = more delay. WebSockets fix both: one open connection, and the server **pushes** the message the moment it arrives.
+
+---
+
+### Task 1.2 · First WebSocket: echo
+
+**Date:** 2026-12-01 · **Status:** ✅
+
+#### What I learned
+
+There are **two levels** on the server:
+
+```
+wss    = the server, one for everybody   → event: 'connection'
+socket = one client, one per tab         → events: 'message', 'close'
+```
+
+```js
+const wss = new WebSocketServer({ port: 8080 });
+wss.on('connection', (socket) => {
+  socket.send('Welcome');                                   // server speaks first
+  socket.on('message', (msg) => socket.send('echo: ' + msg.toString()));  // msg is a Buffer
+  socket.on('close', () => console.log('Client disconnected'));
+});
+```
+
+The two sides mirror each other: one side's `send` is the other side's `message`.
+
+| Browser (`WebSocket`) | Server (`ws`) |
+|---|---|
+| `new WebSocket(url)` | `wss.on('connection', socket => ...)` |
+| `ws.send(text)` | `socket.on('message', data => ...)` |
+| `ws.onmessage = e => ...` (`e.data`) | `socket.send(text)` |
+| `ws.close()` / closing the tab | `socket.on('close', ...)` |
+
+#### How it connects
+
+1. **Handshake:** the browser sends a normal HTTP request with `Upgrade: websocket`.
+   The server answers **`101 Switching Protocols`**, the last HTTP message. The connection stays open.
+2. **Messages:** small **frames** in both directions on that open connection. No new request per message, and either side can send first.
+3. **Close:** closing the tab sends a close frame, and the server's `'close'` fires.
+   If the network just dies, there's no close frame; the server only notices later.
+
+Network tab → filter **WS** → the row shows status **101**, and the **Messages** tab lists every frame.
+
+#### Where I got stuck
+
+**"Welcome" never showed in the browser console**, but the Network tab showed it arrived.
+I typed `new WebSocket(...)` and `ws.onmessage = ...` one line at a time. The server sent Welcome the moment I connected, before I'd typed the listener line, so nobody was listening and it was dropped.
+Fix: create the socket and attach `onmessage` **together**. (Task 0.3 again: events aren't remembered.)
+
+#### Questions
+
+**Can I name it anything other than `onmessage`?**
+No. The browser only calls `onopen`, `onmessage`, `onclose` and `onerror`, **all lowercase**. `ws.onMessage = ...` silently does nothing.
+
+| | `ws.onmessage = fn` | `ws.addEventListener('message', fn)` |
+|---|---|---|
+| Handlers | One (assigning again replaces it) | Many |
+| Remove | `ws.onmessage = null` | `removeEventListener('message', fn)`, same function |
+
+The function, its name and its parameter names are my choice. The event name and `e.data` are fixed.
+Plain WebSocket has only **one** message event, so different kinds of messages need a `type` field (Task 1.4). Socket.IO lets me invent event names (`'chat-message'`, `'signal'`); that's Lesson 2.
+
+---
+
+### Task 1.3 · Server push
+
+**Date:** 2026-12-01 · **Status:** ✅
+
+#### What I learned
+
+```js
+wss.on('connection', (socket) => {
+  const interval = setInterval(() => socket.send(new Date().toLocaleTimeString()), 1000);
+  socket.on('close', () => clearInterval(interval));   // stop THIS client's timer
+});
+```
+
+- The server sends without being asked: impossible with plain HTTP.
+- **Network tab:** **one** request per tab for the whole session, vs 10 requests in 10 s with polling (Task 1.1).
+- Two tabs → two timers. Closing tab A stopped only A's timer; tab B kept receiving. Closing both stopped everything.
+
+**Why closing A doesn't stop B's timer:** the `'connection'` function runs **once per client**, so each client gets its **own** `interval` constant. A's `'close'` handler was created in A's call, so it can only see A's `interval`.
+That's a closure doing something **useful**: in Task 0.5 a closure gave a stale value, here it keeps each client's data separate.
+
+> Lesson 0's cleanup rule again: whatever I start per client (`setInterval`), I stop on that client's `'close'`.

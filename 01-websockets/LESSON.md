@@ -183,6 +183,6 @@ tab shows Socket.IO's events (`chat-message`, `signal`, ...) travelling as text 
 
 ## Done when
 
-- [ ] Tasks 1.1–1.4 work (1.5 is a bonus) (1.1 ✅ 1.2 ⬜ 1.3 ⬜ 1.4 ⬜)
+- [ ] Tasks 1.1–1.4 work (1.5 is a bonus) (1.1 ✅ 1.2 ✅ 1.3 ✅ 1.4 ⬜)
 - [ ] "Check yourself" answered
 - [ ] NOTES.md updated, code reviewed and committed
