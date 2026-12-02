@@ -29,14 +29,24 @@ wss.on('connection', (socket) => {
 
     socket.on('message', (data) => {
         try{
-            const obj = JSON.parse(data);
-            console.log('Received message:', obj);
-            broadcast(obj);
-
+            const message = JSON.parse(data.toString());
+            if(message.type === 'join'){
+                socket.name = message.name;
+                broadcast({ type: 'join', name: socket.name, text: `${socket.name} has joined the chat` });
+            } else if(message.type === 'chat'){
+                broadcast({ type: 'chat', name: socket.name, text: message.text });
+            }
         } catch (error) {
             console.error('Error parsing message:', error);
         }
     })
+
+    socket.on('close', () => {
+        console.log('Client disconnected');
+        if(socket.name){
+            broadcast({ type: 'leave', name: socket.name, text: `${socket.name} has left the chat` });
+        }
+    });
 });
 
 server.listen(3000);
