@@ -31,8 +31,10 @@ wss.on('connection', (socket) => {
         try{
             const message = JSON.parse(data.toString());
             if(message.type === 'join'){
-                socket.name = message.name;
-                broadcast({ type: 'join', name: socket.name, text: `${socket.name} has joined the chat` });
+                if(!socket.name) {
+                    socket.name = message.name;
+                    broadcast({ type: 'join', name: socket.name, text: `${socket.name} has joined the chat` });
+                }
             } else if(message.type === 'chat' && socket.name) {
                 broadcast({ type: 'chat', name: socket.name, text: message.text });
             }

@@ -4,7 +4,7 @@
   <body>
     <ul id="messages"></ul>
     <input id="text" placeholder="Message">
-    <button id="send" type="submit">Send</button>
+    <button id="send" type="button">Send</button>
 
     <script>
       const name = prompt('Your name?');
@@ -13,13 +13,10 @@
 
       const ws = new WebSocket('ws://' + location.host);
 
-      // A: when the socket opens → send the join message
       ws.onopen = () => {
         ws.send(JSON.stringify({ type: 'join', name }));
       };
 
-      // B: when a message arrives → parse it, create an <li>, add it to the list
-      //    (chat: "name: text"   system: just the text, maybe in grey)
       ws.onmessage = (event) => {
         const message = JSON.parse(event.data);
         const li = document.createElement('li');
@@ -34,7 +31,6 @@
         list.appendChild(li);
       };
 
-      // C: Send button click → send a chat message, then clear the input
       document.getElementById('send').onclick = () => {
         const text = input.value.trim();
         if (text) {

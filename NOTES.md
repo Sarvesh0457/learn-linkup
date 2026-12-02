@@ -16,6 +16,7 @@ My notes while learning WebRTC and WebSockets, in my own words. One entry per ta
 | 1 | [1.1](#task-11--polling-with-plain-node-http) | Polling, plain Node `http` | ✅ |
 | 1 | [1.2](#task-12--first-websocket-echo) | WebSocket handshake and echo | ✅ |
 | 1 | [1.3](#task-13--server-push) | Server push, one timer per client | ✅ |
+| 1 | [1.4](#task-14--group-chat-broadcast) | Broadcast, JSON messages, never trust the client | ✅ |
 
 ## Quick rules
 
@@ -477,3 +478,49 @@ wss.on('connection', (socket) => {
 That's a closure doing something **useful**: in Task 0.5 a closure gave a stale value, here it keeps each client's data separate.
 
 > Lesson 0's cleanup rule again: whatever I start per client (`setInterval`), I stop on that client's `'close'`.
+
+---
+
+### Task 1.4 · Group chat (broadcast)
+
+**Date:** 2026-12-02 · **Status:** ✅
+
+#### What I learned
+
+- **One port for both:** `new WebSocketServer({ server })` shares port 3000 with the HTTP server. Normal requests get the page; requests with `Upgrade: websocket` become WebSockets. So the page connects with `'ws://' + location.host`.
+- **Broadcast** = send to every open socket:
+  ```js
+  wss.clients.forEach(c => { if (c.readyState === WebSocket.OPEN) c.send(JSON.stringify(obj)); });
+  ```
+- **JSON with a `type` field:** there's only one `message` event, so `type` says what kind of message it is. `JSON.parse` goes inside `try/catch`, or one bad message crashes the server for everyone.
+- **Data on the socket:** on `join`, I store `socket.name = message.name`. After that the server knows who sends each message, so chat messages don't need to (and shouldn't) carry a name.
+- **In `'close'`** the connection is gone but the `socket` object still exists (the closure holds it), so `socket.name` is still readable for the "... left" message.
+- `textContent`, not `innerHTML`, so a message like `<img onerror=...>` shows as text instead of running (XSS).
+
+#### Where I got stuck
+
+**Join/leave showed empty grey bullets.** The server sent `{ type: 'join', name }` with no `text`, and the page shows `message.text` for non-chat messages → `undefined` → empty `<li>`.
+A **protocol mismatch**: each side was fine alone, but they disagreed on the message format. Fix: add `text: \`${socket.name} has joined the chat\``.
+
+**Testing before join:** typing `ws.send(...)` while the name prompt was open gave *"can't access lexical declaration 'ws' before initialization"*. The script was paused at `prompt()`, so `const ws` hadn't run yet (temporal dead zone). That error came from the browser, not the server.
+
+#### Never trust the client
+
+A raw connection from the console that skipped `join` could still chat, and every tab showed **`undefined: x`**. My `index.html` always joins first, but anyone can skip it.
+Fix: the server enforces the rules itself.
+
+```js
+if (message.type === 'join') {
+  if (!socket.name) socket.name = message.name;      // no renaming after joining
+  ...
+} else if (message.type === 'chat' && socket.name) { // no chat before joining
+  ...
+}
+```
+
+LinkUp does the same: the socket middleware checks the session cookie, and room handlers check you're in the room before relaying anything.
+
+#### Questions
+
+**After a tab closes, does the `socket` object stay in memory forever?**
+No. `ws` removes it from `wss.clients`, and once nothing references it, JavaScript's **garbage collector** frees it automatically. A leak only happens if **my** code keeps a reference: for example, pushing sockets into my own array or Map and never deleting them, or a `setInterval` that's never cleared (Task 1.3). Rule: whatever I store per client, I remove on `'close'`.

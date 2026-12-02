@@ -119,7 +119,7 @@ File: `01-websockets/3-push/server.mjs`
 
 ## Task 1.4 — group chat (broadcast)
 
-Files: `01-websockets/4-chat/server.mjs` and `index.html`
+Files: `01-websockets/4-chats/server.mjs` and `index.html`
 
 1. Serve `index.html` **and** the WebSocket from the **same** port (3000).
    `new WebSocketServer({ server })` attaches to your HTTP server.
@@ -183,6 +183,6 @@ tab shows Socket.IO's events (`chat-message`, `signal`, ...) travelling as text 
 
 ## Done when
 
-- [ ] Tasks 1.1–1.4 work (1.5 is a bonus) (1.1 ✅ 1.2 ✅ 1.3 ✅ 1.4 ⬜)
+- [x] Tasks 1.1–1.4 work (1.5 is a bonus) (1.1 ✅ 1.2 ✅ 1.3 ✅ 1.4 ✅)
 - [ ] "Check yourself" answered
 - [ ] NOTES.md updated, code reviewed and committed
