@@ -1,6 +1,6 @@
 # Lesson 2 — Socket.IO: events, rooms, broadcast
 
-**Time:** 5–6 hours (two or three sessions)
+**Time:** ~3 hours (fast track: 2.1, 2.3, 2.4; 2.2 is a 10-minute look; 2.5 skipped)
 **Why:** this is what LinkUp actually uses. You built names, broadcast, join/leave and reconnect by hand
 in Lesson 1. Now see which of those Socket.IO gives you, which it doesn't, and what it adds on top.
 
@@ -76,9 +76,9 @@ already an object. No `JSON`, no `try/catch` around parsing.
 
 ---
 
-## Task 2.2 — look under the hood
+## Task 2.2 — look under the hood (10 minutes)
 
-Use your 2.1 chat. No new code, just observe and write down what you see in NOTES.md.
+Use your 2.1 chat. No new code: just observe, and tell me what you see in chat.
 
 1. DevTools → Network → filter **WS** → click the connection → **Messages**.
    Send a chat message. What does the frame look like? (Look for a number in front of `["chat", ...]`.)
@@ -138,7 +138,9 @@ Socket.IO can check **once, before** the connection is accepted.
 
 ---
 
-## Task 2.5 — bonus: acknowledgements
+## Task 2.5 — skipped (fast track)
+
+For later, if you want it: acknowledgements.
 
 1. When the client sends a chat message, pass a function as the **last** argument:
    `socket.emit('chat', { text }, (reply) => ...)`.
@@ -173,6 +175,6 @@ Open `LinkUp/backend/src/controllers/SocketManager.js`:
 
 ## Done when
 
-- [ ] Tasks 2.1–2.4 work (2.5 is a bonus) (2.1 ⬜ 2.2 ⬜ 2.3 ⬜ 2.4 ⬜ 2.5 ⬜)
+- [ ] Tasks 2.1–2.4 work (2.1 ⬜ 2.2 ⬜ 2.3 ⬜ 2.4 ⬜)
 - [ ] "Check yourself" answered
 - [ ] NOTES.md updated, code reviewed and committed
