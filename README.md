@@ -17,8 +17,8 @@ Review day (once a week): rebuild the previous lesson's main task from memory, w
 | # | Lesson | Hours | Status |
 |---|---|---|---|
 | 0 | Warm-up: Promises, async/await, `useEffect`, `useRef` | 4–6 | ✅ |
-| 1 | WebSockets from scratch (no Socket.IO) | 3–4 | 🟨 |
-| 2 | Socket.IO: events, rooms, broadcast | 5–6 | ⬜ |
+| 1 | WebSockets from scratch (no Socket.IO) | 3–4 | ✅ |
+| 2 | Socket.IO: events, rooms, broadcast | 5–6 | 🟨 |
 | 3 | Chat features: history, typing, reactions | 4–5 | ⬜ |
 | 4 | Camera and mic: `getUserMedia`, tracks, streams | 4–5 | ⬜ |
 | 5 | WebRTC 1:1 on one page (no server) | 6–8 | ⬜ |

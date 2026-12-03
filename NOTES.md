@@ -18,6 +18,7 @@ My notes while learning WebRTC and WebSockets, in my own words. One entry per ta
 | 1 | [1.3](#task-13--server-push) | Server push, one timer per client | ✅ |
 | 1 | [1.4](#task-14--group-chat-broadcast) | Broadcast, JSON messages, never trust the client | ✅ |
 | 1 | [1.5](#task-15--bonus-reconnect) | Reconnect with exponential backoff | ✅ |
+| 1 | [Quiz](#lesson-1-quiz) | Check yourself | ✅ |
 
 ## Quick rules
 
@@ -559,3 +560,30 @@ connect();
 
 **Sending while disconnected** threw *"DOMException: An attempt was made to use an object that is not, or is no longer, usable"* and the message was **lost**. Fix: send only if `ws.readyState === WebSocket.OPEN`, otherwise tell the user and keep the text in the input.
 Real apps keep a **queue** of unsent messages and flush it on `onopen`. Socket.IO does this for me (Lesson 2).
+
+---
+
+### Lesson 1 quiz
+
+**Date:** 2026-12-03 · **Status:** ✅ (two points learned from the review)
+
+| # | Question | Result |
+|---|---|---|
+| 1 | Why plain HTTP can't push a chat message | ✅ (one wording fix) |
+| 2 | What `101` means and when it appears | ✅ |
+| 3 | Why JSON with a `type` field | 📘 new, learned below |
+| 4 | What the server must do when a client leaves | 🟨 → learned below |
+| 5 | What Socket.IO gives for free | 🟨 good guess, Lesson 2 answers it |
+
+**1.** In HTTP only the browser can start: the server answers requests and can never speak first. With WebSocket the server just **sends** whenever it has something; nobody asks "anything new?" (that asking is polling, the thing WebSocket removes).
+
+**2.** `101 Switching Protocols` appears **once**, at the start: the server's answer to the browser's `Upgrade: websocket` request. It's the last HTTP message on that connection; after it, the same connection carries WebSocket frames. Network tab → WS → status 101.
+
+**3.** WebSocket sends **text (or binary), not objects**, which is why I `JSON.stringify` before sending and `JSON.parse` after. The `type` field is needed because there's only **one** `message` event: without it, the receiver can't tell a chat message from a join or a system message.
+
+**4.** The `ws` library already removes a closed socket from `wss.clients`, and the connection is already closed. What the server must do is clean up **what my code started or stored** for that client:
+- stop its timers (`clearInterval`, Task 1.3), or they keep running and try to send to a dead socket;
+- remove it from any list or Map I keep, or memory grows forever;
+- tell the others ("... left"), or they think that person is still there.
+
+**5.** My guess: names, broadcast, join/leave, reconnect. Lesson 2 checks it.
