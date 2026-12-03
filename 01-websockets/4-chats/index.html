@@ -1,4 +1,4 @@
-<!doctype html>
+<!-- <!doctype html>
 <html>
   <head><meta charset="utf-8"><title>Chat</title></head>
   <body>
@@ -33,11 +33,78 @@
 
       document.getElementById('send').onclick = () => {
         const text = input.value.trim();
-        if (text) {
+        if (text && ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({ type: 'chat', text }));
           input.value = '';
         }
       };
+    </script>
+  </body>
+</html> -->
+
+<!doctype html>
+<html>
+  <head><meta charset="utf-8"><title>Chat</title></head>
+  <body>
+    <ul id="messages"></ul>
+    <input id="text" placeholder="Message">
+    <button id="send" type="button">Send</button>
+
+    <p id="status">Connecting…</p>
+
+    <script>
+      const name = prompt('Your name?');
+      const list = document.getElementById('messages');
+      const input = document.getElementById('text');
+
+      let ws;
+
+      let wait = 1000;
+      const connect = () => {
+        ws = new WebSocket('ws://' + location.host);
+
+        ws.onopen = () => {
+          console.log('Connected to server');
+          document.getElementById('status').textContent = 'Connected';
+          ws.send(JSON.stringify({ type: 'join', name }));
+          wait = 1000;
+        };
+
+        ws.onmessage = (event) => {
+          const message = JSON.parse(event.data);
+          const li = document.createElement('li');
+
+          if(!text) return;
+
+          if (message.type === 'chat') {
+            li.textContent = `${message.name}: ${message.text}`;
+          } else {
+            li.textContent = message.text;
+            li.style.color = 'grey';
+          }
+
+          list.appendChild(li);
+        };
+
+        ws.onclose =() => {
+          console.log('Disconnected from server - reconnecting in ' + wait + 'ms');
+          document.getElementById('status').textContent = 'Disconnected. Reconnecting…';
+          setTimeout(connect, wait);
+          wait = Math.min(wait * 2, 10000);
+        };
+      }
+
+      document.getElementById('send').onclick = () => {
+          const text = input.value.trim();  
+          if (text && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'chat', text }));
+            input.value = '';
+          } else {
+            document.getElementById('status').textContent = 'Not connected, try again';
+          }
+        };
+
+      connect();
     </script>
   </body>
 </html>

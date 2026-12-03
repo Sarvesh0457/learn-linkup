@@ -17,6 +17,7 @@ My notes while learning WebRTC and WebSockets, in my own words. One entry per ta
 | 1 | [1.2](#task-12--first-websocket-echo) | WebSocket handshake and echo | ✅ |
 | 1 | [1.3](#task-13--server-push) | Server push, one timer per client | ✅ |
 | 1 | [1.4](#task-14--group-chat-broadcast) | Broadcast, JSON messages, never trust the client | ✅ |
+| 1 | [1.5](#task-15--bonus-reconnect) | Reconnect with exponential backoff | ✅ |
 
 ## Quick rules
 
@@ -524,3 +525,37 @@ LinkUp does the same: the socket middleware checks the session cookie, and room 
 
 **After a tab closes, does the `socket` object stay in memory forever?**
 No. `ws` removes it from `wss.clients`, and once nothing references it, JavaScript's **garbage collector** frees it automatically. A leak only happens if **my** code keeps a reference: for example, pushing sockets into my own array or Map and never deleting them, or a `setInterval` that's never cleared (Task 1.3). Rule: whatever I store per client, I remove on `'close'`.
+
+---
+
+### Task 1.5 · Bonus: reconnect
+
+**Date:** 2026-12-03 · **Status:** ✅
+
+> Built in `4-chats/index.html`. The 1.4 version is kept commented out at the top of the file.
+
+#### What I learned
+
+A browser `WebSocket` **never reconnects by itself**; once closed, that object is finished. To reconnect, make a **new** one, so the setup goes in a function that can run again:
+
+```js
+let ws;              // outside: Send always uses the newest socket
+let wait = 1000;     // outside: otherwise every call resets it and backoff never grows
+
+const connect = () => {
+  ws = new WebSocket('ws://' + location.host);
+  ws.onopen  = () => { /* "Connected", send join, wait = 1000 */ };
+  ws.onclose = () => { setTimeout(connect, wait); wait = Math.min(wait * 2, 10000); };
+};
+connect();
+```
+
+- **Exponential backoff:** 1 s, 2 s, 4 s, 8 s, 10 s, 10 s... About 5 attempts in 30 s instead of 30. With 1,000 users, ~5,000 requests instead of ~30,000 hitting a server that's trying to restart.
+- **Rejoin for free:** `onopen` runs on every new connection and sends `join` again with `name`, which was saved outside `connect()`, so there's no second prompt. The server sees a brand-new socket with no `socket.name`, so my "no second join" guard allows it.
+
+#### Where I got stuck
+
+**Two connections per tab.** `let ws = new WebSocket(...)` at the top, then `connect()` made another. The first had no handlers but stayed open: "New client connected" printed twice per tab. Fix: `let ws;`, and only `connect()` creates sockets.
+
+**Sending while disconnected** threw *"DOMException: An attempt was made to use an object that is not, or is no longer, usable"* and the message was **lost**. Fix: send only if `ws.readyState === WebSocket.OPEN`, otherwise tell the user and keep the text in the input.
+Real apps keep a **queue** of unsent messages and flush it on `onopen`. Socket.IO does this for me (Lesson 2).
